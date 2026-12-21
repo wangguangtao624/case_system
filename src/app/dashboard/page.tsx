@@ -5,6 +5,7 @@ import { createPortal } from 'react-dom';
 import { useRouter } from 'next/navigation';
 import { isHttpJiraLink, parseJiraLinks, serializeJiraLinks } from '@/lib/jira-links';
 import { ReportDownloadButton } from '@/components/report-download-button';
+import { isManagerUser } from '@/lib/permissions';
 import { createTreeLoader } from '@/lib/tree-loader';
 
 async function copyText(text: string) {
@@ -35,8 +36,6 @@ declare global {
 }
 import { PieChart, Pie, Cell, BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer, LabelList } from 'recharts';
 
-// ============ Permission Constants ============
-const MANAGER_USERNAMES = ['admin', '张宇慧', '刘济聪'];
 type KanbanPriorityMode = 'all' | 'high';
 const IMAGE_FILE_EXTENSIONS = ['.png', '.jpg', '.jpeg', '.gif', '.bmp', '.webp', '.svg'];
 const TEXT_FILE_EXTENSIONS = ['.txt', '.log', '.csv', '.json', '.xml', '.yaml', '.yml', '.md', '.ini', '.conf', '.cfg', '.properties'];
@@ -624,7 +623,7 @@ export default function DashboardPage() {
         if (!data) return;
         if (data.user) {
           setUser(data.user);
-          setIsManager(MANAGER_USERNAMES.includes(data.user.username));
+          setIsManager(isManagerUser(data.user));
           loadTree();
           // Load all users for tester filter and assignment
           fetch('/api/users').then(r => r.json()).then(d => {
@@ -792,7 +791,8 @@ export default function DashboardPage() {
     loadTree();
   };
 
-  const handleProjectFilterChange = (value: string) => {
+  const handleProjectFilterChange = (value: string, resetTester = false) => {
+    if (resetTester) setTesterFilter('');
     setProjectFilter(value);
     setSelectedCase(null);
     setSelectedNodeId(null);
@@ -1488,7 +1488,7 @@ function SidebarTree({
   testerFilter: string;
   onTesterFilterChange: (value: string) => void;
   projectFilter: string;
-  onProjectFilterChange: (value: string) => void;
+  onProjectFilterChange: (value: string, resetTester?: boolean) => void;
   onArchive: (projectId: number, projectName: string) => void;
   onPublishProject: (projectId: number) => Promise<void> | void;
   onOpenKanban: () => void;
@@ -1574,38 +1574,38 @@ function SidebarTree({
     }
   };
 
+  const creatingNode = useRef(false);
   const confirmAddNode = async () => {
-    if (!addingNode || !addingNode.name.trim()) return;
+    if (!addingNode || !addingNode.name.trim() || creatingNode.current) return;
+    creatingNode.current = true;
     try {
-      if (addingNode.type === 'project') {
-        await fetch('/api/projects', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ name: addingNode.name.trim() }),
-        });
-      } else if (addingNode.type === 'module') {
-        const projectId = Number(addingNode.parentId.replace('project-', ''));
-        await fetch('/api/modules', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ projectId, name: addingNode.name.trim() }),
-        });
-      } else if (addingNode.type === 'case') {
-        const moduleId = Number(addingNode.parentId.replace('module-', ''));
-        await fetch('/api/cases', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ moduleId, caseNo: addingNode.name.trim() }),
-        });
-      }
+      const { type, parentId } = addingNode;
+      const name = addingNode.name.trim();
+      const body = type === 'project' ? { name }
+        : type === 'module' ? { projectId: Number(parentId.replace('project-', '')), name }
+        : { moduleId: Number(parentId.replace('module-', '')), caseNo: name };
+      const response = await fetch(`/api/${type}s`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body),
+      });
+      const result = await response.json();
+      if (!response.ok || !result.success) throw new Error(result.error || '创建失败');
+
       setAddingNode(null);
-      if (addingNode.type === 'project' && projectFilter !== 'draft') {
-        onProjectFilterChange('draft');
+      // New projects and modules have no cases matching a tester filter yet.
+      if (type === 'project' && (projectFilter !== 'draft' || testerFilter)) {
+        onProjectFilterChange('draft', true);
+      } else if (type === 'module' && testerFilter) {
+        onTesterFilterChange('');
       } else {
         onTreeChange();
       }
     } catch (error) {
-      console.error('Add node error:', error);
+      setMessage({ type: 'error', text: error instanceof Error ? error.message : '创建失败，请稍后重试' });
+      setTimeout(() => setMessage(null), 2500);
+    } finally {
+      creatingNode.current = false;
     }
   };
 
@@ -1884,7 +1884,7 @@ function SidebarTree({
                   <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#0073E6" strokeWidth="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" /><polyline points="17 8 12 3 7 8" /><line x1="12" y1="3" x2="12" y2="15" /></svg>
                 </button>
               )}
-              {(node.type === 'project' || node.type === 'module') && (
+              {!node.isArchived && (node.type === 'project' || node.type === 'module') && (
                 <button
                   className="p-0.5 rounded hover:bg-gray-200"
                   title="添加子节点"
@@ -4452,7 +4452,7 @@ function ProjectSpaceView({
   const fileInputRef = useRef<HTMLInputElement>(null);
   const folderInputRef = useRef<HTMLInputElement>(null);
   const dragCounterRef = useRef(0);
-  const isManager = currentUser.role === 'admin' || MANAGER_USERNAMES.includes(currentUser.username);
+  const isManager = isManagerUser(currentUser);
 
   const loadProjectSpace = useCallback(async () => {
     setLoading(true);

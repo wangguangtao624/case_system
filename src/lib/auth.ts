@@ -25,7 +25,7 @@ function getJwtSecret(): Uint8Array {
 
 const SECRET = getJwtSecret();
 
-export const MANAGER_USERNAMES = ['admin', '张宇慧', '刘济聪'] as const;
+export { isManagerUser } from '@/lib/permissions';
 
 export interface UserPayload {
   id: number;
@@ -105,8 +105,4 @@ export async function getCurrentUser(): Promise<UserPayload | null> {
   `).get(user.id) as { id: number; username: string; role: 'admin' | 'user'; is_frozen: number } | undefined;
   if (!currentUser || currentUser.is_frozen === 1 || currentUser.username !== user.username) return null;
   return { id: currentUser.id, username: currentUser.username, role: currentUser.role };
-}
-
-export function isManagerUser(username: string): boolean {
-  return MANAGER_USERNAMES.includes(username as typeof MANAGER_USERNAMES[number]);
 }

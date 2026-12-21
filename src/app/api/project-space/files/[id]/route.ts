@@ -27,7 +27,7 @@ export async function GET(
     } | undefined;
 
     if (!file) return NextResponse.json({ error: '文件不存在' }, { status: 404 });
-    if (file.publish_status === 'draft' && !isManagerUser(user.username)) {
+    if (file.publish_status === 'draft' && !isManagerUser(user)) {
       return NextResponse.json({ error: '未发布项目暂不可见' }, { status: 403 });
     }
     if (!fs.existsSync(file.storage_path)) return NextResponse.json({ error: '文件已被删除' }, { status: 404 });
@@ -77,10 +77,10 @@ export async function PUT(
     } | undefined;
 
     if (!file) return NextResponse.json({ error: '文件不存在' }, { status: 404 });
-    if (file.publish_status === 'draft' && !isManagerUser(user.username)) {
+    if (file.publish_status === 'draft' && !isManagerUser(user)) {
       return NextResponse.json({ error: '未发布项目暂不可见' }, { status: 403 });
     }
-    const canManageArchivedFile = isManagerUser(user.username)
+    const canManageArchivedFile = isManagerUser(user)
       || (file.is_archived === 1 && file.space_type === 'personal' && file.owner_user_id === user.id);
     if (file.is_archived === 1 && !canManageArchivedFile) {
       return NextResponse.json({ error: '归档项目不允许重命名文件' }, { status: 403 });
@@ -120,10 +120,10 @@ export async function DELETE(
     } | undefined;
 
     if (!file) return NextResponse.json({ error: '文件不存在' }, { status: 404 });
-    if (file.publish_status === 'draft' && !isManagerUser(user.username)) {
+    if (file.publish_status === 'draft' && !isManagerUser(user)) {
       return NextResponse.json({ error: '未发布项目暂不可见' }, { status: 403 });
     }
-    const canManageArchivedFile = isManagerUser(user.username)
+    const canManageArchivedFile = isManagerUser(user)
       || (file.is_archived === 1 && file.space_type === 'personal' && file.owner_user_id === user.id);
     if (file.is_archived === 1 && !canManageArchivedFile) {
       return NextResponse.json({ error: '归档项目不允许删除文件' }, { status: 403 });

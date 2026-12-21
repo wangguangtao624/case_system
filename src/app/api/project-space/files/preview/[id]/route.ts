@@ -53,7 +53,7 @@ export async function GET(
     } | undefined;
 
     if (!file) return NextResponse.json({ error: '文件不存在' }, { status: 404 });
-    if (file.publish_status === 'draft' && !isManagerUser(user.username)) {
+    if (file.publish_status === 'draft' && !isManagerUser(user)) {
       return NextResponse.json({ error: '未发布项目暂不可见' }, { status: 403 });
     }
     if (!fs.existsSync(file.storage_path)) return NextResponse.json({ error: '文件已被删除' }, { status: 404 });

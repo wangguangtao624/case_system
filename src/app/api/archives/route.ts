@@ -6,7 +6,7 @@ export async function POST(request: NextRequest) {
   try {
     const user = await getCurrentUser();
     if (!user) return NextResponse.json({ error: '未登录' }, { status: 401 });
-    if (!isManagerUser(user.username)) {
+    if (!isManagerUser(user)) {
       return NextResponse.json({ error: '仅管理者可归档' }, { status: 403 });
     }
 
@@ -102,7 +102,7 @@ export async function PATCH(request: NextRequest) {
   try {
     const user = await getCurrentUser();
     if (!user) return NextResponse.json({ error: '未登录' }, { status: 401 });
-    if (!isManagerUser(user.username)) {
+    if (!isManagerUser(user)) {
       return NextResponse.json({ error: '仅管理者可撤销归档' }, { status: 403 });
     }
 

@@ -227,7 +227,7 @@ export async function GET(request: NextRequest) {
         currentUserId: user.id,
         currentUsername: user.username,
         fixerUsername: BUG_FIXER_USERNAME,
-        isManager: isManagerUser(user.username),
+        isManager: isManagerUser(user),
       });
     }
 
@@ -250,7 +250,7 @@ export async function GET(request: NextRequest) {
       currentUserId: user.id,
       currentUsername: user.username,
       fixerUsername: BUG_FIXER_USERNAME,
-      isManager: isManagerUser(user.username),
+      isManager: isManagerUser(user),
     });
   } catch (error) {
     console.error('Get bugs error:', error);
@@ -438,7 +438,7 @@ export async function DELETE(request: NextRequest) {
   try {
     const user = await getCurrentUser();
     if (!user) return NextResponse.json({ error: '未登录' }, { status: 401 });
-    if (!(user.username === BUG_FIXER_USERNAME || isManagerUser(user.username))) {
+    if (!(user.username === BUG_FIXER_USERNAME || isManagerUser(user))) {
       return NextResponse.json({ error: '仅管理员或王光涛可以删除问题单' }, { status: 403 });
     }
 

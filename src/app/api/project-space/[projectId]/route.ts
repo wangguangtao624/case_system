@@ -39,7 +39,7 @@ export async function GET(
     if (!project) {
       return NextResponse.json({ error: '项目不存在' }, { status: 404 });
     }
-    if (project.publish_status === 'draft' && !isManagerUser(user.username)) {
+    if (project.publish_status === 'draft' && !isManagerUser(user)) {
       return NextResponse.json({ error: '未发布项目暂不可见' }, { status: 403 });
     }
 

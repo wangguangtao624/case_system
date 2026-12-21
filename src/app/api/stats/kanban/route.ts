@@ -60,7 +60,7 @@ export async function GET(request: NextRequest) {
     const priorityMode = searchParams.get('priorityMode') === 'high' ? 'high' : 'all';
     const projectId = Number(searchParams.get('projectId') || 0);
     const includeArchived = searchParams.get('includeArchived') === '1';
-    const manager = isManagerUser(user.username);
+    const manager = isManagerUser(user);
 
     let projectQuery = `
       SELECT p.id, p.name, p.start_date, p.end_date, p.high_priority_start_date, p.high_priority_end_date, p.is_archived, p.publish_status

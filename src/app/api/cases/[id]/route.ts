@@ -23,7 +23,7 @@ export async function GET(
     `).get(caseId);
 
     if (!caseData) return NextResponse.json({ error: '用例不存在' }, { status: 404 });
-    if ((caseData as Record<string, unknown>).publish_status === 'draft' && !isManagerUser(user.username)) {
+    if ((caseData as Record<string, unknown>).publish_status === 'draft' && !isManagerUser(user)) {
       return NextResponse.json({ error: '未发布项目暂不可见' }, { status: 403 });
     }
 
@@ -52,7 +52,7 @@ export async function GET(
       WHERE c.id = ?
     `).get(caseId) as { tester_id: number | null; tester_name: string | null; assignment_level: string } | undefined;
 
-    const isManager = isManagerUser(user.username);
+    const isManager = isManagerUser(user);
     // Check if current user is the assigned tester for this case
     const isAssignedTester = testerInfo?.tester_id === user.id;
 

@@ -56,7 +56,7 @@ export async function POST(request: NextRequest) {
           file.stream.resume();
           throw new Error('用例不存在');
         }
-        if (caseExists.publish_status === 'draft' && !isManagerUser(user.username)) {
+        if (caseExists.publish_status === 'draft' && !isManagerUser(user)) {
           file.stream.resume();
           throw new Error('未发布项目暂不可见');
         }

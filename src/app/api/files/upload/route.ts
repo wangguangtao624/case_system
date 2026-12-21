@@ -68,10 +68,10 @@ export async function POST(request: NextRequest) {
       if (!caseExists) {
         throw new Error('用例不存在');
       }
-      if (caseExists.publish_status === 'draft' && !isManagerUser(user.username)) {
+      if (caseExists.publish_status === 'draft' && !isManagerUser(user)) {
         throw new Error('未发布项目暂不可见');
       }
-      if (caseExists.is_archived === 1 && !isManagerUser(user.username)) {
+      if (caseExists.is_archived === 1 && !isManagerUser(user)) {
         throw new Error('归档项目不允许上传文件');
       }
 

@@ -1,12 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getDb } from '@/lib/db';
-import { getCurrentUser } from '@/lib/auth';
-
-const MANAGER_USERNAMES = ['admin', '张宇慧', '刘济聪'];
-
-function isManager(username: string): boolean {
-  return MANAGER_USERNAMES.includes(username);
-}
+import { getCurrentUser, isManagerUser } from '@/lib/auth';
 
 // GET: list assignments, optionally filtered by level/target or user
 export async function GET(request: NextRequest) {
@@ -59,7 +53,7 @@ export async function POST(request: NextRequest) {
     const user = await getCurrentUser();
     if (!user) return NextResponse.json({ error: '未登录' }, { status: 401 });
 
-    if (!isManager(user.username)) {
+    if (!isManagerUser(user)) {
       return NextResponse.json({ error: '无分配权限' }, { status: 403 });
     }
 
@@ -182,7 +176,7 @@ export async function DELETE(request: NextRequest) {
     const user = await getCurrentUser();
     if (!user) return NextResponse.json({ error: '未登录' }, { status: 401 });
 
-    if (!isManager(user.username)) {
+    if (!isManagerUser(user)) {
       return NextResponse.json({ error: '无分配权限' }, { status: 403 });
     }
 

@@ -1,8 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getDb } from '@/lib/db';
-import { getCurrentUser } from '@/lib/auth';
-
-const MANAGER_USERNAMES = ['admin', '张宇慧', '刘济聪'];
+import { getCurrentUser, isManagerUser } from '@/lib/auth';
 
 // Excel column header -> system field (exact match, case-insensitive)
 const COLUMN_MAP: Record<string, string> = {
@@ -77,7 +75,7 @@ export async function POST(request: NextRequest) {
   try {
     const user = await getCurrentUser();
     if (!user) return NextResponse.json({ error: '未登录' }, { status: 401 });
-    if (!MANAGER_USERNAMES.includes(user.username)) {
+    if (!isManagerUser(user)) {
       return NextResponse.json({ error: '仅管理者可导入' }, { status: 403 });
     }
 

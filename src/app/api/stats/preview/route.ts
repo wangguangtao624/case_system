@@ -47,7 +47,7 @@ export async function GET(request: NextRequest) {
       // Check permission: project exists
       const project = db.prepare('SELECT id, publish_status FROM projects WHERE id = ?').get(dbId) as { id: number; publish_status: string } | undefined;
       if (!project) return NextResponse.json({ error: '项目不存在' }, { status: 404 });
-      if (project.publish_status === 'draft' && !isManagerUser(user.username)) {
+      if (project.publish_status === 'draft' && !isManagerUser(user)) {
         return NextResponse.json({ error: '未发布项目暂不可见' }, { status: 403 });
       }
 
@@ -157,7 +157,7 @@ export async function GET(request: NextRequest) {
         WHERE m.id = ?
       `).get(dbId) as { id: number; name: string; publish_status: string } | undefined;
       if (!moduleRow) return NextResponse.json({ error: '模块不存在' }, { status: 404 });
-      if (moduleRow.publish_status === 'draft' && !isManagerUser(user.username)) {
+      if (moduleRow.publish_status === 'draft' && !isManagerUser(user)) {
         return NextResponse.json({ error: '未发布项目暂不可见' }, { status: 403 });
       }
 

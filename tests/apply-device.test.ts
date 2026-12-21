@@ -5,6 +5,7 @@ import { runInNewContext } from 'node:vm';
 import Database from 'better-sqlite3';
 import { NextResponse } from 'next/server';
 import ts from 'typescript';
+import { isManagerUser } from '../src/lib/permissions';
 
 // Run the actual route against an in-memory DB. Never import the production DB or auth modules.
 const routeCode = ts.transpileModule(readFileSync('src/app/api/cases/route.ts', 'utf8'), {
@@ -39,8 +40,8 @@ function setup(username: string | null = 'admin') {
       if (name === 'next/server') return { NextResponse };
       if (name === '@/lib/db') return { getDb: () => db };
       if (name === '@/lib/auth') return {
-        getCurrentUser: async () => username ? { id: username === 'admin' ? 1 : 2, username } : null,
-        isManagerUser: (name: string) => name === 'admin',
+        getCurrentUser: async () => username ? { id: username === 'admin' ? 1 : 2, username, role: username === 'admin' ? 'admin' : 'user' } : null,
+        isManagerUser,
       };
       if (name === '@/lib/jira-links') return {};
       throw new Error(`Unexpected route dependency: ${name}`);

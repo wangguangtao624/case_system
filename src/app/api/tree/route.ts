@@ -12,7 +12,7 @@ export async function GET(request: NextRequest) {
     const { searchParams } = new URL(request.url);
     const testerFilter = searchParams.get('testerId'); // filter by assigned tester
     const archiveFilter = searchParams.get('archive') || 'active'; // 'draft' | 'active' | 'archived' | 'all'
-    const manager = isManagerUser(user.username);
+    const manager = isManagerUser(user);
 
     // Build a set of case IDs assigned to the tester if filtering
     let filteredCaseIds: Set<number> | null = null;
@@ -81,6 +81,7 @@ export async function GET(request: NextRequest) {
       name: string;
       sort_order: number;
       is_public: number;
+      is_archived: number;
       user_id: number;
       publish_status: 'draft' | 'published' | 'archived';
     }[];
@@ -88,6 +89,9 @@ export async function GET(request: NextRequest) {
     const tree: TreeNode[] = [];
 
     for (const project of projects) {
+      // Managers need access to empty modules to add the first case.
+      const showEmptyModules = manager && !filteredCaseIds &&
+        project.publish_status !== 'archived' && !project.is_archived;
       const projectTester = assignmentMap.get(`project-${project.id}`);
 
       // Get modules for this project
@@ -143,9 +147,7 @@ export async function GET(request: NextRequest) {
           });
         }
 
-        // Hide empty modules in the tree.
-        // This also prevents sheets whose cases were all marked NA during import from showing up.
-        if (caseNodes.length === 0) continue;
+        if (caseNodes.length === 0 && !showEmptyModules) continue;
 
         // Aggregate resolved tester names from child cases for module display
         const moduleTesterNames = [...new Set(
@@ -162,7 +164,7 @@ export async function GET(request: NextRequest) {
           testerId: moduleTester?.userId,
           testerName: moduleTester?.testerName,
           resolvedTesterNames: moduleTesterNames.length > 0 ? moduleTesterNames.join('、') : undefined,
-          isArchived: !!(project as Record<string, unknown>).is_archived,
+          isArchived: !!project.is_archived,
           publishStatus: project.publish_status,
         });
       }
@@ -187,7 +189,7 @@ export async function GET(request: NextRequest) {
             dbId: project.id,
             name: '项目空间',
             projectId: project.id,
-            isArchived: !!(project as Record<string, unknown>).is_archived,
+            isArchived: !!project.is_archived,
             publishStatus: project.publish_status,
           },
           ...moduleNodes,
@@ -195,7 +197,7 @@ export async function GET(request: NextRequest) {
         testerId: projectTester?.userId,
         testerName: projectTester?.testerName,
         resolvedTesterNames: projectAllTesterNames.length > 0 ? projectAllTesterNames.join('、') : undefined,
-        isArchived: !!(project as Record<string, unknown>).is_archived,
+        isArchived: !!project.is_archived,
         publishStatus: project.publish_status,
       });
     }

@@ -1,17 +1,11 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getDb, hashPassword } from '@/lib/db';
-import { getCurrentUser } from '@/lib/auth';
-
-const MANAGER_USERNAMES = ['admin', '张宇慧', '刘济聪'];
-
-function isManagerOrAdmin(user: { username: string; role: string }): boolean {
-  return user.role === 'admin' || MANAGER_USERNAMES.includes(user.username);
-}
+import { getCurrentUser, isManagerUser } from '@/lib/auth';
 
 export async function GET() {
   try {
     const user = await getCurrentUser();
-    if (!user || !isManagerOrAdmin(user)) {
+    if (!user || !isManagerUser(user)) {
       return NextResponse.json({ error: '无权限' }, { status: 403 });
     }
     const db = getDb();
@@ -30,7 +24,7 @@ export async function GET() {
 export async function PATCH(request: NextRequest) {
   try {
     const user = await getCurrentUser();
-    if (!user || !isManagerOrAdmin(user)) {
+    if (!user || !isManagerUser(user)) {
       return NextResponse.json({ error: '无权限' }, { status: 403 });
     }
 
@@ -66,7 +60,7 @@ export async function PATCH(request: NextRequest) {
 export async function POST(request: NextRequest) {
   try {
     const user = await getCurrentUser();
-    if (!user || !isManagerOrAdmin(user)) {
+    if (!user || !isManagerUser(user)) {
       return NextResponse.json({ error: '无权限' }, { status: 403 });
     }
 
@@ -98,7 +92,7 @@ export async function POST(request: NextRequest) {
 export async function DELETE(request: NextRequest) {
   try {
     const user = await getCurrentUser();
-    if (!user || !isManagerOrAdmin(user)) {
+    if (!user || !isManagerUser(user)) {
       return NextResponse.json({ error: '无权限' }, { status: 403 });
     }
 
@@ -135,7 +129,7 @@ export async function DELETE(request: NextRequest) {
 export async function PUT(request: NextRequest) {
   try {
     const user = await getCurrentUser();
-    if (!user || !isManagerOrAdmin(user)) {
+    if (!user || !isManagerUser(user)) {
       return NextResponse.json({ error: '无权限' }, { status: 403 });
     }
 

@@ -71,10 +71,10 @@ export async function POST(request: NextRequest) {
       if (!project) {
         throw new Error('项目不存在');
       }
-      if (project.publish_status === 'draft' && !isManagerUser(user.username)) {
+      if (project.publish_status === 'draft' && !isManagerUser(user)) {
         throw new Error('未发布项目暂不可见');
       }
-      if (project.is_archived === 1 && !isManagerUser(user.username) && targetSpace !== 'personal') {
+      if (project.is_archived === 1 && !isManagerUser(user) && targetSpace !== 'personal') {
         throw new Error('归档项目仅支持上传到个人空间');
       }
 

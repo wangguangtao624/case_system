@@ -8,7 +8,7 @@ export async function GET() {
     if (!user) return NextResponse.json({ error: '未登录' }, { status: 401 });
 
     const db = getDb();
-    const manager = isManagerUser(user.username);
+    const manager = isManagerUser(user);
     const query = manager
       ? 'SELECT *, (SELECT username FROM users WHERE id = projects.user_id) as creator_name FROM projects ORDER BY CASE publish_status WHEN \'draft\' THEN 0 WHEN \'published\' THEN 1 ELSE 2 END, sort_order, id'
       : "SELECT *, (SELECT username FROM users WHERE id = projects.user_id) as creator_name FROM projects WHERE publish_status = 'published' ORDER BY sort_order, id";
@@ -24,7 +24,7 @@ export async function POST(request: NextRequest) {
   try {
     const user = await getCurrentUser();
     if (!user) return NextResponse.json({ error: '未登录' }, { status: 401 });
-    if (!isManagerUser(user.username)) {
+    if (!isManagerUser(user)) {
       return NextResponse.json({ error: '无创建权限' }, { status: 403 });
     }
 
@@ -51,7 +51,7 @@ export async function PUT(request: NextRequest) {
   try {
     const user = await getCurrentUser();
     if (!user) return NextResponse.json({ error: '未登录' }, { status: 401 });
-    if (!isManagerUser(user.username)) {
+    if (!isManagerUser(user)) {
       return NextResponse.json({ error: '无修改权限' }, { status: 403 });
     }
 
@@ -102,7 +102,7 @@ export async function DELETE(request: NextRequest) {
   try {
     const user = await getCurrentUser();
     if (!user) return NextResponse.json({ error: '未登录' }, { status: 401 });
-    if (!isManagerUser(user.username)) {
+    if (!isManagerUser(user)) {
       return NextResponse.json({ error: '无删除权限' }, { status: 403 });
     }
 

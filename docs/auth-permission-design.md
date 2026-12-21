@@ -71,7 +71,7 @@ const user = await getCurrentUser();
 
 ### 3.3 管理者
 
-当前“管理者”主要不是看 `role`，而是看用户名是否在以下硬编码名单中：
+前后端共用 `src/lib/permissions.ts` 的 `isManagerUser(user)`。管理员拥有管理权限，以下原有管理名单的权限也保留。
 
 ```ts
 ['admin', '张宇慧', '刘济聪']
@@ -97,20 +97,7 @@ const user = await getCurrentUser();
 
 ### 3.4 `role=admin`
 
-当前系统里 `role=admin` 只在部分接口中单独生效，最典型的是用户管理接口：
-
-- `src/app/api/users/route.ts`
-
-其判定是：
-
-```ts
-role === 'admin' || username 在管理名单内
-```
-
-这意味着：
-
-- `role=admin` 不一定在所有接口里都拥有管理权限
-- 当前权限模型并不完全一致
+每次鉴权从数据库读取当前角色。修改现有账号的 `users.role` 为 `admin` 后即可管理项目、模块、用例、分配和用户。存储设置、部分归档操作仍要求管理员角色。保留原用户 ID 即可沿用历史数据与分配关系。
 
 ### 3.5 被分配的测试者
 
@@ -249,7 +236,7 @@ const BUG_FIXER_USERNAME = '王光涛'
 规则：
 
 - 查看分配信息：登录即可
-- 创建/修改/删除分配：仅管理名单用户
+- 创建/修改/删除分配：仅管理者
 
 级联规则：
 
@@ -283,7 +270,7 @@ const BUG_FIXER_USERNAME = '王光涛'
 
 规则：
 
-- 仅管理名单用户可执行
+- 仅管理者可执行
 
 ## 4.8 问题单权限
 
@@ -354,7 +341,7 @@ const BUG_FIXER_USERNAME = '王光涛'
 
 有些接口看：
 
-- `isManagerUser(username)`
+- `isManagerUser(user)`
 
 有些接口只看：
 

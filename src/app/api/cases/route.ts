@@ -3,10 +3,6 @@ import { getDb } from '@/lib/db';
 import { getCurrentUser, isManagerUser } from '@/lib/auth';
 import { isHttpJiraLink, parseJiraLinks, serializeJiraLinks } from '@/lib/jira-links';
 
-function isManager(username: string): boolean {
-  return isManagerUser(username);
-}
-
 const TEST_DEVICE_MAX_LENGTH = 500;
 const CORE_EDITABLE_FIELDS = [
   'case_name', 'priority', 'test_env', 'pre_operation', 'step', 'expect_result',
@@ -83,7 +79,7 @@ export async function GET(request: NextRequest) {
       JOIN projects p ON m.project_id = p.id
       WHERE m.id = ?
     `).get(Number(moduleId)) as { publish_status: string } | undefined;
-    if (projectRow?.publish_status === 'draft' && !isManagerUser(user.username)) {
+    if (projectRow?.publish_status === 'draft' && !isManagerUser(user)) {
       return NextResponse.json({ error: '未发布项目暂不可见' }, { status: 403 });
     }
     const cases = db.prepare(`
@@ -106,7 +102,7 @@ export async function POST(request: NextRequest) {
     if (!user) return NextResponse.json({ error: '未登录' }, { status: 401 });
 
     // Only managers can create cases
-    if (!isManager(user.username)) {
+    if (!isManagerUser(user)) {
       return NextResponse.json({ error: '无创建权限' }, { status: 403 });
     }
 
@@ -156,7 +152,7 @@ export async function PUT(request: NextRequest) {
       return NextResponse.json({ error: '模块不存在' }, { status: 404 });
     }
 
-    const manager = isManager(user.username);
+    const manager = isManagerUser(user);
 
     if (data.saveType !== 'core' && data.saveType !== 'rename'
       && typeof data.test_device === 'string'
@@ -381,7 +377,7 @@ export async function PATCH(request: NextRequest) {
     `).get(caseId) as { id: number; project_id: number; is_archived: number; publish_status: string } | undefined;
     if (!sourceCase) return NextResponse.json({ error: '用例不存在' }, { status: 404 });
 
-    const manager = isManager(user.username);
+    const manager = isManagerUser(user);
     if (sourceCase.publish_status === 'draft' && !manager) {
       return NextResponse.json({ error: '未发布项目暂不可见' }, { status: 403 });
     }
@@ -444,7 +440,7 @@ export async function DELETE(request: NextRequest) {
     if (!user) return NextResponse.json({ error: '未登录' }, { status: 401 });
 
     // Only managers can delete cases
-    if (!isManager(user.username)) {
+    if (!isManagerUser(user)) {
       return NextResponse.json({ error: '无删除权限' }, { status: 403 });
     }
 

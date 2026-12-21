@@ -1,8 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getDb } from '@/lib/db';
-import { getCurrentUser } from '@/lib/auth';
-
-const MANAGER_USERNAMES = ['admin', '张宇慧', '刘济聪'];
+import { getCurrentUser, isManagerUser } from '@/lib/auth';
 
 // Excel column headers in EXACT fixed order (as per spec)
 const EXPORT_COLUMNS = [
@@ -29,7 +27,7 @@ export async function GET(request: NextRequest) {
   try {
     const user = await getCurrentUser();
     if (!user) return NextResponse.json({ error: '未登录' }, { status: 401 });
-    if (!MANAGER_USERNAMES.includes(user.username)) {
+    if (!isManagerUser(user)) {
       return NextResponse.json({ error: '仅管理者可导出' }, { status: 403 });
     }
 
