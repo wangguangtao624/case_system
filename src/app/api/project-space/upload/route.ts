@@ -46,7 +46,7 @@ export async function POST(request: NextRequest) {
 
     const db = getDb();
     const uploadedFiles: Array<{ id: number | string | bigint; original_name: string; file_size: number; file_type: string }> = [];
-    let archive: any = null;
+    let archive: archiver.Archiver | null = null;
     let archiveOutput: fs.WriteStream | null = null;
     let archiveDone: Promise<void> | null = null;
     let zipPath = '';
@@ -137,7 +137,7 @@ export async function POST(request: NextRequest) {
           }
 
           const relativePath = filePaths[String(file.index)] || file.filename || `file-${file.index + 1}`;
-          archive.append(file.stream as any, { name: relativePath });
+          archive.append(file.stream, { name: relativePath });
           return;
         }
 
@@ -177,7 +177,7 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: '缺少文件' }, { status: 400 });
     }
 
-    const activeArchive: any = archive;
+    const activeArchive = archive as archiver.Archiver | null;
     const activeArchiveDone = archiveDone;
     if (activeArchive && activeArchiveDone) {
       activeArchive.finalize();

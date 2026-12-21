@@ -1,5 +1,5 @@
 import { Readable } from 'stream';
-const Busboy = require('@/vendor/busboy');
+import Busboy from '@/vendor/busboy';
 
 type Limits = {
   fieldNameSize?: number;
@@ -20,7 +20,7 @@ type MultipartHandlers = {
     filename: string;
     mimeType: string;
     encoding: string;
-    stream: NodeJS.ReadableStream;
+    stream: Readable;
   }) => void | Promise<void>;
 };
 
@@ -47,7 +47,7 @@ export async function consumeMultipartRequest(request: Request, handlers: Multip
       pending.push(Promise.resolve(handlers.onField(name, value)));
     });
 
-    busboy.on('file', (fieldName: string, stream: NodeJS.ReadableStream, info: { filename: string; mimeType: string; encoding: string }) => {
+    busboy.on('file', (fieldName: string, stream: Readable, info: { filename: string; mimeType: string; encoding: string }) => {
       if (!handlers.onFile) {
         stream.resume();
         return;
@@ -73,7 +73,7 @@ export async function consumeMultipartRequest(request: Request, handlers: Multip
     busboy.once('fieldsLimit', () => reject(new Error('上传字段数量超出限制')));
     busboy.once('finish', () => resolve());
 
-    Readable.fromWeb(request.body as any).pipe(busboy);
+    Readable.fromWeb(request.body as Parameters<typeof Readable.fromWeb>[0]).pipe(busboy);
   });
 
   await Promise.all(pending);
