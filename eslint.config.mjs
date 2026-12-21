@@ -19,6 +19,13 @@ const eslintConfig = defineConfig([
       'no-restricted-syntax': ['error', ...syntaxRules],
     },
   },
+  // Vendored Busboy uses CommonJS for its local parsers and Node streams.
+  {
+    files: ['src/vendor/busboy/**/*.js'],
+    rules: {
+      '@typescript-eslint/no-require-imports': ['error', { allow: ['^stream$', '^[.]{1,2}/'] }],
+    },
+  },
   // Override default ignores of eslint-config-next.
   globalIgnores([
     // Default ignores of eslint-config-next:
