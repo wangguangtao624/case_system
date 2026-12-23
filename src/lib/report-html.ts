@@ -1,3 +1,4 @@
+import { groupProgressCases, progressCategories } from '@/lib/progress-categories';
 import { fileDataUri, sanitizeReportHtml, type ReportCase, type ReportData } from '@/lib/report-data';
 import { isHttpJiraLink } from '@/lib/jira-links';
 
@@ -60,17 +61,8 @@ function caseHtml(item: ReportCase, showBack: boolean, projectName: string, opti
 }
 
 function summaryHtml(report: ReportData) {
-  const categoryOf = (item: ReportCase) => {
-    const category = item.testCategory.trim();
-    if (category === 'Stress Test' || category === 'FW Stress Test') return 'stress';
-    if (category === 'Function Test' || category === 'FW Function Test') return 'function';
-    return 'other';
-  };
-  const categories = [
-    { key: 'function', title: '功能测试进度汇总', label: '功能用例' },
-    { key: 'stress', title: '压测测试进度汇总', label: '压测用例' },
-    { key: 'other', title: '其他测试进度汇总', label: '其他用例' },
-  ].map(category => ({ ...category, cases: report.cases.filter(item => categoryOf(item) === category.key) })).filter(category => category.cases.length > 0);
+  const groups = groupProgressCases(report.cases);
+  const categories = progressCategories.map(category => ({ ...category, cases: groups[category.key] })).filter(category => category.cases.length > 0);
   const categoryHtml = categories.map(category => {
     const categoryStats = stats(category.cases);
     const features = new Map<string, ReportCase[]>();

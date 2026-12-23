@@ -5,6 +5,7 @@ import { createPortal } from 'react-dom';
 import { useRouter } from 'next/navigation';
 import { isHttpJiraLink, parseJiraLinks, serializeJiraLinks } from '@/lib/jira-links';
 import { ReportDownloadButton } from '@/components/report-download-button';
+import { groupProgressCases, progressCategories, type ProgressCategory } from '@/lib/progress-categories';
 import { isManagerUser } from '@/lib/permissions';
 import { createTreeLoader } from '@/lib/tree-loader';
 
@@ -6698,7 +6699,7 @@ function ProjectExecutionSummary({
   const [projectProgressViewMode, setProjectProgressViewMode] = useState<'project' | 'tester'>('project');
   const [projectJiraReporterFilter, setProjectJiraReporterFilter] = useState<string>('all');
   const [projectJiraStatusFilter, setProjectJiraStatusFilter] = useState<'all' | 'open' | 'pending'>('open');
-  const [categoryFilter, setCategoryFilter] = useState<'all' | 'function' | 'stress'>('all');
+  const [categoryFilter, setCategoryFilter] = useState<'all' | ProgressCategory>('all');
   const [jiraIssueMap, setJiraIssueMap] = useState<Record<string, JiraIssueSummary>>({});
   const [localTesterFilter, setLocalTesterFilter] = useState<string>('all');
   const [kanbanAssigningTarget, setKanbanAssigningTarget] = useState<{
@@ -6769,17 +6770,6 @@ function ProjectExecutionSummary({
     return '#CBD5E1';
   };
 
-  const matchesKanbanCategory = (
-    testCategory: string | null | undefined,
-    category: 'function' | 'stress',
-  ) => {
-    const normalized = (testCategory || '').trim();
-    if (category === 'function') {
-      return normalized === 'Function Test' || normalized === 'FW Function Test';
-    }
-    return normalized === 'Stress Test' || normalized === 'FW Stress Test';
-  };
-
   const roundKanbanRate = (numerator: number, denominator: number) => (
     denominator > 0 ? Math.round((numerator / denominator) * 1000) / 10 : 0
   );
@@ -6847,35 +6837,12 @@ function ProjectExecutionSummary({
 通过 ${moduleStat.passed}  失败 ${moduleStat.failed}  阻塞 ${moduleStat.blocked}  未完成 ${moduleStat.incomplete}`
   );
 
-  const filteredProgressCases = useMemo(() => {
-    return selectedProject.cases.filter(caseItem => {
-      if (categoryFilter === 'function') return matchesKanbanCategory(caseItem.testCategory, 'function');
-      if (categoryFilter === 'stress') return matchesKanbanCategory(caseItem.testCategory, 'stress');
-      return true;
-    });
-  }, [categoryFilter, selectedProject.cases]);
+  const groupedCases = useMemo(() => groupProgressCases(selectedProject.cases), [selectedProject.cases]);
+  const filteredProgressCases = categoryFilter === 'all' ? selectedProject.cases : groupedCases[categoryFilter];
 
-  const progressSummaryByCategory = useMemo(() => {
-    const buildSummary = (category: 'function' | 'stress') => {
-      const cases = selectedProject.cases.filter(caseItem => matchesKanbanCategory(caseItem.testCategory, category));
-      const completed = cases.filter(caseItem => ['Pass', 'Fail', 'Block'].includes(caseItem.testResult || '')).length;
-      return {
-        total: cases.length,
-        completed,
-        rate: roundKanbanRate(completed, cases.length),
-      };
-    };
-
-    return {
-      function: buildSummary('function'),
-      stress: buildSummary('stress'),
-    };
-  }, [selectedProject.cases]);
-
-  const progressModulesByCategory = useMemo(() => {
-    const buildModules = (category: 'function' | 'stress') => {
-      const visibleCases = selectedProject.cases.filter(caseItem => matchesKanbanCategory(caseItem.testCategory, category));
-
+  const progressSections = useMemo(() => {
+    return progressCategories.map(category => {
+      const visibleCases = groupedCases[category.key];
       const rowMap = new Map<number, {
         key: string;
         moduleId: number;
@@ -6883,8 +6850,8 @@ function ProjectExecutionSummary({
         moduleSortOrder: number;
         total: number;
         completed: number;
-      incomplete: number;
-      failed: number;
+        incomplete: number;
+        failed: number;
         blocked: number;
         rate: number;
         testerNames: string[];
@@ -6893,7 +6860,7 @@ function ProjectExecutionSummary({
       for (const caseItem of visibleCases) {
         if (!rowMap.has(caseItem.moduleId)) {
           rowMap.set(caseItem.moduleId, {
-            key: `${category}-${caseItem.moduleId}`,
+            key: `${category.key}-${caseItem.moduleId}`,
             moduleId: caseItem.moduleId,
             moduleName: caseItem.moduleName,
             moduleSortOrder: caseItem.moduleSortOrder,
@@ -6918,7 +6885,7 @@ function ProjectExecutionSummary({
         }
       }
 
-      return Array.from(rowMap.values())
+      const modules = Array.from(rowMap.values())
         .map(row => ({
           ...row,
           rate: roundKanbanRate(row.completed, row.total),
@@ -6928,13 +6895,11 @@ function ProjectExecutionSummary({
           if (left.moduleSortOrder !== right.moduleSortOrder) return left.moduleSortOrder - right.moduleSortOrder;
           return compareKanbanNames(left.moduleName, right.moduleName);
         });
-    };
-
-    return {
-      function: buildModules('function'),
-      stress: buildModules('stress'),
-    };
-  }, [selectedProject.cases]);
+      const completed = modules.reduce((sum, row) => sum + row.completed, 0);
+      const total = visibleCases.length;
+      return { ...category, modules, total, completed, rate: roundKanbanRate(completed, total) };
+    });
+  }, [groupedCases]);
 
   const progressTesters = useMemo(() => {
     const testerMap = new Map<number, KanbanTesterStat>();
@@ -7042,9 +7007,9 @@ function ProjectExecutionSummary({
       });
   };
 
-  const getSummaryModuleCases = (moduleId: number, targetCategory: 'function' | 'stress') => {
-    return selectedProject.cases
-      .filter(caseItem => caseItem.moduleId === moduleId && matchesKanbanCategory(caseItem.testCategory, targetCategory))
+  const getSummaryModuleCases = (moduleId: number, targetCategory: ProgressCategory) => {
+    return groupedCases[targetCategory]
+      .filter(caseItem => caseItem.moduleId === moduleId)
       .sort((a, b) => {
         if (a.caseSortOrder !== b.caseSortOrder) return a.caseSortOrder - b.caseSortOrder;
         return a.id - b.id;
@@ -7117,39 +7082,26 @@ function ProjectExecutionSummary({
       .filter((name): name is string => Boolean(name))
   )).sort((a, b) => a.localeCompare(b, 'zh-CN'));
 
-  const renderProjectSummarySection = (
-    title: string,
-    targetCategory: 'function' | 'stress',
-    summary: { total: number; completed: number; rate: number },
-    emptyText: string,
-  ) => {
-    const modules = progressModulesByCategory[targetCategory];
+  const renderProjectSummarySection = (summary: typeof progressSections[number]) => {
+    const { modules, title, key: targetCategory } = summary;
+    const emptyText = targetCategory === 'function' ? '当前没有功能测试进度数据' : '当前没有测试进度数据';
     const visibleModules = showOnlyIncompleteModules
       ? modules.filter(moduleStat => moduleStat.incomplete > 0)
       : modules;
-    const summaryTheme = targetCategory === 'function'
-      ? {
-        chipBackground: '#DBEAFE',
-        chipColor: '#1D4ED8',
-        cardBackground: 'linear-gradient(135deg, #EFF6FF 0%, #FFFFFF 72%)',
-        cardBorder: '#BFDBFE',
-        accent: '#2563EB',
-        accentSoft: '#DBEAFE',
-        label: '功能用例',
-      }
-      : {
-        chipBackground: '#DBEAFE',
-        chipColor: '#1D4ED8',
-        cardBackground: 'linear-gradient(135deg, #EFF6FF 0%, #FFFFFF 72%)',
-        cardBorder: '#BFDBFE',
-        accent: '#2563EB',
-        accentSoft: '#DBEAFE',
-        label: '压测用例',
-      };
+    const summaryTheme = {
+      chipBackground: '#DBEAFE',
+      chipColor: '#1D4ED8',
+      cardBackground: 'linear-gradient(135deg, #EFF6FF 0%, #FFFFFF 72%)',
+      cardBorder: '#BFDBFE',
+      accent: '#2563EB',
+      accentSoft: '#DBEAFE',
+      label: summary.label,
+    };
     const remaining = Math.max(summary.total - summary.completed, 0);
 
     return (
       <div
+        key={targetCategory}
         className="rounded-xl border px-4 py-4 shadow-sm space-y-4"
         style={{
           borderColor: summaryTheme.cardBorder,
@@ -7213,7 +7165,7 @@ function ProjectExecutionSummary({
           {visibleModules.map(moduleStat => {
             const moduleRowKey = moduleStat.key;
             const isModuleExpanded = expandedModuleKey === moduleRowKey;
-            const moduleCases = getSummaryModuleCases(moduleStat.moduleId, targetCategory);
+            const moduleCases = isModuleExpanded ? getSummaryModuleCases(moduleStat.moduleId, targetCategory) : [];
             return (
               <div
                 key={moduleRowKey}
@@ -7569,13 +7521,14 @@ function ProjectExecutionSummary({
                 <div className="flex flex-wrap items-center gap-2">
                   <select
                     value={categoryFilter}
-                    onChange={(e) => setCategoryFilter(e.target.value as 'all' | 'function' | 'stress')}
+                    onChange={(e) => setCategoryFilter(e.target.value as 'all' | ProgressCategory)}
                     className="text-xs px-2 py-1.5 border rounded min-w-[148px]"
                     style={{ borderColor: '#D1D5DB', color: '#374151', backgroundColor: '#FFFFFF' }}
                   >
                     <option value="all">全部测试类别</option>
                     <option value="function">只看功能测试</option>
                     <option value="stress">只看压测</option>
+                    <option value="other">只看其他测试</option>
                   </select>
                   <select
                     value={effectiveTesterFilter}
@@ -7748,7 +7701,7 @@ function ProjectExecutionSummary({
                           ? '当前没有功能测试用例'
                           : categoryFilter === 'stress'
                             ? '当前没有压测用例'
-                            : (isHighPriorityMode ? '暂无高优先级执行者' : '暂无执行者'))
+                            : categoryFilter === 'other' ? '当前没有其他测试用例' : (isHighPriorityMode ? '暂无高优先级执行者' : '暂无执行者'))
                         : (isHighPriorityMode ? '暂无高优先级执行者' : '暂无执行者'))
                       : '当前筛选条件下暂无执行者任务'}
                   </div>
@@ -7772,18 +7725,9 @@ function ProjectExecutionSummary({
                 </div>
               </div>
               <div className="space-y-5">
-                {renderProjectSummarySection(
-                  '功能测试进度汇总',
-                  'function',
-                  progressSummaryByCategory.function,
-                  '当前没有功能测试进度数据',
-                )}
-                {progressSummaryByCategory.stress.total > 0 && renderProjectSummarySection(
-                  '压测测试进度汇总',
-                  'stress',
-                  progressSummaryByCategory.stress,
-                  '当前没有压测测试进度数据',
-                )}
+                {progressSections
+                  .filter(section => section.total > 0 || (section.key === 'function' && !selectedProject.cases.length))
+                  .map(renderProjectSummarySection)}
               </div>
             </>
           )}
