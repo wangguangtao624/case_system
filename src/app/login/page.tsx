@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
+import { version } from '../../../package.json';
 
 export default function LoginPage() {
   const router = useRouter();
@@ -104,7 +105,7 @@ export default function LoginPage() {
         </div>
 
         <p className="text-center mt-4 text-xs" style={{ color: '#999' }}>
-          测试用例管理平台 v2.6.3
+          测试用例管理平台 v{version}
         </p>
       </div>
     </div>
